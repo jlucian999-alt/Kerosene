@@ -418,6 +418,38 @@ int buildMenu() {
     ui::get(about).noSearch = true;  // 0.13.1: Search All's results were landing people on About's rows
     int keysM = ui::create("Hotkeys", "hotkeys");
     const int bindM = keybinds::buildMenu();  // Key Bindings (0.11.0, Gamen0ut's #109)
+    const int profilesM = ui::create("Profiles", "profiles");
+    {
+        ui::Menu& pm = ui::get(profilesM);
+        pm.remember = false;
+        pm.noSearch = true;
+        pm.rebuild = [](ui::Menu& m) {
+            for (int slot = 1; slot <= 5; ++slot) {
+                const int n = remember::profileSize(slot);
+                const std::string name = util::fmt("Profile %d", slot);
+                m.action(util::fmt("Save to Profile %d", slot).c_str(),
+                         "Stores every option you changed from its default under this slot (settings.ini).", [slot] {
+                    util::notify("Saved %d options to the profile", remember::profileSave(slot));
+                    ui::refresh();
+                });
+                m.action(util::fmt("Load Profile %d", slot).c_str(),
+                         "Sets every option to what this profile holds; options it doesn't hold go back to their default.",
+                         [slot] {
+                    const int r = remember::profileLoad(slot);
+                    if (r < 0) util::notify("That profile is empty");
+                    else util::notify("Profile loaded: %d options changed", r);
+                });
+                m.info(name.c_str(), "How many options this profile holds.",
+                       [n] { return n ? util::fmt("%d", n) : std::string("empty"); });
+                if (n)
+                    m.action(util::fmt("Clear Profile %d", slot).c_str(), "Empties this slot.", [slot] {
+                        remember::profileClear(slot);
+                        util::notify("Profile cleared");
+                        ui::refresh();
+                    });
+            }
+        };
+    }
     std::vector<std::string> accents = ui::themeNames();
     ui::Settings& s = ui::settings;
     g_languageChoice = i18n::languageIndex(s.language);
@@ -546,6 +578,9 @@ int buildMenu() {
             save();
             util::notify("Language saved: %s. Reload Kerosene to apply it.", ui::settings.language.c_str());
         })
+        .link("Profiles", profilesM, "Five slots to save and switch whole sets of options, like one for driving and one for "
+              "free roaming. Save writes what you changed; Load applies it.")
+        .markNew("0.14.1")
         .toggle("Remember Options", &remember::enabled(),
                 "Every switch, number and list you set comes back next time you play. A few, like Noclip and the "
                 "freezes, always start off. Off: nothing comes back.",

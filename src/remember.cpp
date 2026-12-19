@@ -248,6 +248,43 @@ void restore() {
         util::notify(restored == 1 ? "Restored %d option from last time (Settings > Remember Options)"
                                    : "Restored %d options from last time (Settings > Remember Options)", restored);
 }
+
+std::string profilePrefix(int slot) { return "profile." + std::to_string(slot) + "."; }
+
+// Sets every row of the built pages to the value in `vals`, or to its default when `vals` has none. Returns rows changed.
+int applyMap(const std::map<std::string, std::string>& vals) {
+    noteNewPages();
+    int changedRows = 0;
+    for (int id = 0; id < ui::menuCount(); ++id) {
+        if (!ui::get(id).remember) continue;
+        if (ui::get(id).rebuild) {
+            const std::string page = pageName(id) + ".";
+            auto first = vals.lower_bound(page);
+            if (first == vals.end() || first->first.rfind(page, 0) != 0) continue;
+            ui::rebuildMenu(id);
+        }
+        std::vector<std::string> keys;
+        forRows(id, [&](ui::Item&, const std::string& k) { keys.push_back(k); });
+        for (const std::string& k : keys) {
+            ui::Item* it = findRow(id, k);
+            if (!it || expHidden(*it)) continue;
+            auto v = vals.find(k);
+            auto d = g_defaults.find(k);
+            const std::string target = v != vals.end() ? v->second : d != g_defaults.end() ? d->second : std::string();
+            if (target.empty()) continue;
+            int vi = 0; float vf = 0; bool vb = false;
+            if (!parse(*it, target, &vi, &vf, &vb)) continue;
+            if (it->type == ui::Type::Toggle) *it->b = vb;
+            else if (it->type == ui::Type::Float) *it->f = vf;
+            else *it->i = vi;
+            ++changedRows;
+            if (it->quiet || !it->fn) continue;
+            auto action = it->fn;
+            action();
+        }
+    }
+    return changedRows;
+}
 }  // namespace
 
 bool& enabled() { return g_enabled; }
@@ -299,6 +336,52 @@ void forget() {
         forRows(id, [](ui::Item& it, const std::string& k) { g_defaults[k] = valueOf(it); });
     write();
     util::log("remember: everything forgotten");
+}
+
+int profileSize(int slot) {
+    util::Ini ini;
+    ini.load(path());
+    const std::string pre = profilePrefix(slot);
+    int n = 0;
+    for (const auto& kv : ini.kv) if (kv.first.rfind(pre, 0) == 0) ++n;
+    return n;
+}
+
+int profileSave(int slot) {
+    merge();
+    util::Ini ini;
+    ini.load(path());
+    const std::string pre = profilePrefix(slot);
+    std::vector<std::pair<std::string, std::string>> kept;
+    for (auto& kv : ini.kv) if (kv.first.rfind(pre, 0) != 0) kept.push_back(kv);
+    ini.kv = std::move(kept);
+    for (const auto& kv : g_values) ini.set(pre + kv.first, kv.second);
+    ini.saveSoon(path(), "# Kerosene settings (written by the menu; safe to edit while the game is closed)\n");
+    return int(g_values.size());
+}
+
+int profileLoad(int slot) {
+    util::Ini ini;
+    ini.load(path());
+    const std::string pre = profilePrefix(slot);
+    std::map<std::string, std::string> vals;
+    for (const auto& kv : ini.kv)
+        if (kv.first.rfind(pre, 0) == 0) vals[kv.first.substr(pre.size())] = kv.second;
+    if (vals.empty()) return -1;
+    const int n = applyMap(vals);
+    flush(true);
+    util::log("remember: profile %d loaded, %d row(s) changed", slot, n);
+    return n;
+}
+
+void profileClear(int slot) {
+    util::Ini ini;
+    ini.load(path());
+    const std::string pre = profilePrefix(slot);
+    std::vector<std::pair<std::string, std::string>> kept;
+    for (auto& kv : ini.kv) if (kv.first.rfind(pre, 0) != 0) kept.push_back(kv);
+    ini.kv = std::move(kept);
+    ini.saveSoon(path(), "# Kerosene settings (written by the menu; safe to edit while the game is closed)\n");
 }
 
 void tick(double now) {

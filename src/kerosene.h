@@ -706,6 +706,10 @@ void eachKey(const std::function<void(const std::string&)>& fn);  // every savea
 void pageBuilt(int id);   // a dynamic page built its rows (ui.cpp): the first build gives their defaults
 void forget();            // Settings > Forget Remembered Options
 int count();              // remembered options in settings.ini
+int profileSize(int slot);   // rows saved in profile slot (1..5), 0 when empty
+int profileSave(int slot);   // saves every changed option; returns how many
+int profileLoad(int slot);   // applies it (rows not in it return to default); -1 when empty, else rows changed
+void profileClear(int slot);
 void tick(double now);
 }  // namespace remember
 // Sandbox (sandbox.cpp, 0.12.0, by Gamen0ut, pull request #174; asked for in issue #126): Shockwave, Force Field, Gravity
