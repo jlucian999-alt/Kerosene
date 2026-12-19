@@ -67,6 +67,15 @@ LDFLAGS  := /nologo /dll /machine:x64 /Brepro \
 
 SRCS := $(sort $(wildcard src/*.cpp))
 OBJS := $(patsubst src/%.cpp,$(OUT)/obj/%.obj,$(SRCS))
+
+# Drivetrain & Sound (#211, build.bat's steps): src/drivetrain/vehicle_audio.cpp uses SafetyHook 0.7.0 (C++23) and Zydis.
+# tools/get_safetyhook.py unpacks the pinned, hash-checked release into $(SH) (downloaded once); they are compiled once.
+SH       := $(OUT)/safetyhook-0.7.0
+SH_OBJS  := $(SH)/Zydis.obj $(SH)/safetyhook.obj $(OUT)/vehicle_audio.obj
+CLANG_COMMON := /nologo /O2 /EHsc /MT /utf-8 /Brepro /D_CRT_SECURE_NO_WARNINGS \
+            --target=x86_64-pc-windows-msvc -fms-compatibility-version=19.40 \
+            -imsvc "$(CRT_INC)" -imsvc "$(SDK_INC)/ucrt" -imsvc "$(SDK_INC)/um" -imsvc "$(SDK_INC)/shared" \
+            -Wno-microsoft-include -Wno-pragma-pack -Wno-nonportable-include-path -Wno-unknown-pragmas -w
 DEPS := $(OBJS:.obj=.d)
 # A lab build and a release build never share objects (KEROSENE_LAB changes them).
 STAMP := $(OUT)/obj/.flags-$(if $(LAB_FLAG),lab,release)
@@ -109,8 +118,23 @@ $(OUT)/ViceHook.lib: $(VICEHOOK_SDK)/ViceHook.def | $(OUT)/obj
 $(OUT)/Kerosene.res: src/Kerosene.rc src/version.h | $(OUT)/obj
 	@"$(LLVM_RC)" /nologo /I src /I "$(SDK_INC)/um" /I "$(SDK_INC)/shared" /I "$(CRT_INC)" /FO "$@" "$<"
 
-$(ASI): $(OBJS) $(OUT)/Kerosene.res $(VHLIB) | tools
-	@"$(LLD_LINK)" $(LDFLAGS) /out:"$@" $(OBJS) $(OUT)/Kerosene.res
+$(SH)/safetyhook.cpp: | $(OUT)/obj
+	@python3 tools/get_safetyhook.py "$(OUT)/none.zip" "$(SH)"
+
+$(SH)/Zydis.obj: $(SH)/safetyhook.cpp
+	@echo "  Zydis.c"
+	@"$(CLANG_CL)" $(CLANG_COMMON) /TC /I"$(SH)" -c "$(SH)/Zydis.c" /Fo"$@"
+
+$(SH)/safetyhook.obj: $(SH)/safetyhook.cpp
+	@echo "  safetyhook.cpp"
+	@"$(CLANG_CL)" $(CLANG_COMMON) /std:c++latest /I"$(SH)" -c "$(SH)/safetyhook.cpp" /Fo"$@"
+
+$(OUT)/vehicle_audio.obj: src/drivetrain/vehicle_audio.cpp $(SH)/safetyhook.cpp $(STAMP)
+	@echo "  $<"
+	@"$(CLANG_CL)" $(CLANG_COMMON) /std:c++latest /I"$(SH)" /I"$(VICEHOOK_SDK)/inc" /Isrc -c "$<" /Fo"$@"
+
+$(ASI): $(OBJS) $(SH_OBJS) $(OUT)/Kerosene.res $(VHLIB) | tools
+	@"$(LLD_LINK)" $(LDFLAGS) /out:"$@" $(OBJS) $(SH_OBJS) $(OUT)/Kerosene.res
 	@rm -f $(OUT)/Kerosene.lib $(OUT)/Kerosene.exp
 
 # release.bat's checks on the result: no developer lab (its screen capture and key presses), and the version marker
