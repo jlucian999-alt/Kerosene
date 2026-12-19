@@ -3980,6 +3980,30 @@ static int quickRun(int phase) {
             tap(VK_RETURN); frames(2);
             CHECK(ui::testRowToggle(abilities, "God Mode") == 0, "All Switches Off turns it off");
             back();
+            // Active Switches (0.14.1): every switch that is on, from every page
+            while (ui::testCurrentTitle() != "Main Menu" && ui::isOpen()) { back(); frames(1); }
+            CHECK(open("Active Switches"), "Main Menu > Active Switches");
+            { auto l = labels(); CHECK(!hasLabel(l, "God Mode"), "God Mode is off: not listed"); }
+            back(); frames(2);
+            CHECK(open("Player"), "Player");
+            CHECK(selectRow("God Mode", 60), "God Mode");
+            tap(VK_RETURN); frames(2);
+            CHECK(ui::testRowToggle(abilities, "God Mode") == 1, "God Mode on");
+            back(); frames(2);
+            CHECK(open("Active Switches"), "Active Switches again");
+            { auto l = labels(); CHECK(hasLabel(l, "God Mode") && hasLabel(l, "Turn All Off"), "God Mode is listed now, with Turn All Off"); }
+            CHECK(selectRow("God Mode", 60), "its row in the list");
+            tap(VK_RETURN); frames(2);
+            CHECK(ui::testRowToggle(abilities, "God Mode") == 0, "Enter on it there turns it off, as on its own page");
+            back(); frames(2);
+            CHECK(open("Player") && selectRow("God Mode", 60), "God Mode again");
+            tap(VK_RETURN); frames(2);
+            back(); frames(2);
+            CHECK(open("Active Switches") && selectRow("Turn All Off", 200), "Turn All Off");
+            tap(VK_RETURN); frames(2);
+            CHECK(ui::testRowToggle(abilities, "God Mode") == 0, "Turn All Off turns God Mode off");
+            { auto l = labels(); CHECK(hasLabel(l, "Nothing is on") && !hasLabel(l, "God Mode"), "the list is empty now"); }
+            back();
             (void)c0;
         }
         // full at 50: rows from a few pages

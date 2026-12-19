@@ -108,6 +108,7 @@ void buildMenus() {
     const int settingsM = settingsm::buildMenu();
     const int favoritesM = favorites::buildMenu();  // 0.13.0
     const int searchM = search::buildMenu();        // 0.13.0: last, so every page it searches exists
+    const int activeM = search::buildActiveMenu();  // 0.14.1
     (void)locs;
 
     ui::get(spawnerM)
@@ -139,7 +140,9 @@ void buildMenus() {
             .link("Favorites", favoritesM, "Your own shortlist of up to 50 rows and pages, plus favorite vehicles, "
                   "peds, weapons, items, places and animations. = adds or removes a row; Shift+= the page.")
             .val([] { return util::fmt("%d", favorites::count() + favorites::thingTotal()); })
-            .markNew("0.13.0");
+            .markNew("0.13.0")
+            .link("Active Switches", activeM, "Every switch that is on right now, in one list: turn one off here, go to it, "
+                  "or turn them all off.");
         m.link("Player", playerM, "God mode, health, wanted level, movement, clothes, becoming anyone, animations, "
                "first person, cash, Jason and Lucia.")
             .link("Weapons", weaponsM, "Every weapon by name, loadouts, infinite ammo, explosive rounds and gun modes.")

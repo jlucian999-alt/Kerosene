@@ -403,6 +403,68 @@ void tick(double) {
     }
 }
 
+// ---- Active Switches (unreleased) ---------------------------------------------------------------------------------------
+// Every switch in the menu that is on right now, from the same index Search All uses: each works as on its own page (Enter
+// turns it off, Right goes to it), and Turn All Off switches them all off through their own change code, as Favorites'
+// All Switches Off does. Rows behind a link that sets something up first (a category) aren't indexed, so they aren't listed.
+int g_activeMenu = -1;
+
+// The switches that are on: entry index, page, row. EXP ones only while Experimental Options is on (they're locked off).
+struct ActiveRow { int entry, page, at; };
+std::vector<ActiveRow> activeRows() {
+    if (indexStale()) buildIndex();
+    std::vector<ActiveRow> out;
+    for (size_t i = 0; i < g_index.size(); ++i) {
+        const Entry& e = g_index[i];
+        if (e.type != ui::Type::Toggle || !e.live) continue;
+        int at = -1;
+        bool live = false;
+        const int page = ui::findRef(refOf(e), &at, &live);
+        if (page < 0 || at < 0 || !live) continue;
+        const ui::Item& it = ui::get(page).items[size_t(at)];
+        if (it.type != ui::Type::Toggle || !it.b || !*it.b || it.badge == ui::Badge::NA) continue;
+        out.push_back({int(i), page, at});
+    }
+    return out;
+}
+
+void buildActivePage(ui::Menu& m) {
+    const std::vector<ActiveRow> rows = activeRows();
+    if (rows.empty()) {
+        m.info("Nothing is on", "No switch in the menu is on right now. Switches are listed here as you turn them on.");
+        return;
+    }
+    constexpr size_t kMaxActive = 150;
+    for (size_t k = 0; k < rows.size() && k < kMaxActive; ++k) {
+        const Entry& e = g_index[size_t(rows[k].entry)];
+        const ui::RowRef r = refOf(e);
+        auto ref = std::make_shared<const ui::RowRef>(r);
+        const std::string& path = g_paths[size_t(e.chain)];
+        const std::string where = path.empty() ? i18n::tr("On the Main Menu.") : util::fmt(i18n::tr("In %s.").c_str(), path.c_str());
+        ui::Item copy = ui::get(rows[k].page).items[size_t(rows[k].at)];
+        copy.ref = ref;
+        copy.desc = where + " " + copy.desc;
+        copy.newIn = nullptr;
+        copy.remember = false;
+        m.items.push_back(std::move(copy));
+    }
+    if (rows.size() > kMaxActive)
+        m.info("More", "Only the first switches are listed.", [n = int(rows.size() - kMaxActive)] { return util::fmt("+%d", n); });
+    m.action("Turn All Off", "Turns every switch listed here off, through each one's own change code. Switches on pages "
+             "that need a category chosen first aren't listed and stay as they are.", [] {
+        int changed = 0;
+        for (const ActiveRow& row : activeRows()) {
+            ui::Item& it = ui::get(row.page).items[size_t(row.at)];
+            if (!it.b || !*it.b) continue;
+            *it.b = false;
+            if (it.fn) it.fn();
+            ++changed;
+        }
+        util::notify(changed ? "Turned off %d switches" : "No switch was on", changed);
+        ui::refresh();
+    });
+}
+
 int buildMenu() {
     // Look In's order: the kinds looked for most first (the modules add theirs as their menus are built).
     static const char* const kOrder[] = {"Vehicles", "Peds", "Weapons", "Locations", "Animations"};
@@ -422,6 +484,15 @@ int buildMenu() {
     for (const std::string& r : util::split(ini.get("search_recent"), '|'))
         if (!util::trim(r).empty() && int(g_recent.size()) < kRecent) g_recent.push_back(util::trim(r));
     return g_menu;
+}
+
+int buildActiveMenu() {
+    g_activeMenu = ui::create("Active Switches", "active_switches");
+    ui::Menu& m = ui::get(g_activeMenu);
+    m.remember = false;
+    m.copies = true;
+    m.rebuild = buildActivePage;
+    return g_activeMenu;
 }
 
 }  // namespace search

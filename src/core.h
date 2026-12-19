@@ -602,6 +602,7 @@ void tick(double now);                 // UI fiber: its hotkey
 // places) from the modules that offer them, typed into in place.
 namespace search {
 int buildMenu();
+int buildActiveMenu();                 // unreleased: Active Switches, every switch that is on now (after buildMenu)
 // A module's things by name: rows (made as its own pages make them) for the text; `full` opens its own search page with
 // the text (the results' "More" row). Each is a choice of Look In.
 void addSource(const char* name, std::function<void(ui::Menu&, const std::string&)> rows,

@@ -5,6 +5,17 @@ Kerosene was called Vice VI up to 0.4.2-alpha; entries before 0.5.0 use the old 
 Versions follow MAJOR.MINOR.PATCH with a tag while in development (`-alpha`, `-beta`). The version lives in
 `src/version.h`; bump it and add an entry here for every build you hand out.
 
+## Unreleased
+
+**Active Switches: every switch that is on, in one list.**
+
+- **Active Switches (Main Menu > Active Switches):** every switch that is on right now, from every page, in one list.
+  Enter turns one off right there, Right goes to it, and Turn All Off switches them all off through their own change
+  code. Switches behind a page that needs a category chosen first aren't listed. Checked in the simulator
+  (tests/sim, `KEROSENE_SIM_QUICK=1`), not yet in game.
+- **German:** 94 more menu texts (Spawn by Hash, Restore Character, object and part errors).
+- The simulator's events test builds again with the current ViceHook SDK (`autosaveRunning` named the same as the SDK's).
+
 ## 0.14.0-alpha (2026-12-19)
 
 **Drivetrain & Sound, No Restricted Areas and Sprint Indoors; Wear Their Look that holds after the prison chapter;
